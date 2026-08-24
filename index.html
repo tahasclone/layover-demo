@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Layover</title>
+<meta name="theme-color" content="#0a1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Layover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0a1020; --navy-2:#0d1428;
+  --lime:#cdf353; --lime-dark:#b8e03a;
+  --blue:#2f6bff; --blue-soft:#3b82f6;
+  --ink:#0c0f16; --card:#151b28; --card-2:#1b2334;
+  --text-dim:#8b93a7;
+  --amber:#ffb340;
+  --radius:16px;
+  --sat:env(safe-area-inset-top,0px);
+  --sab:env(safe-area-inset-bottom,0px);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{
+  position:fixed;inset:0;overflow:hidden;
+  font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--navy);color:#fff;
+  -webkit-font-smoothing:antialiased;
+  -webkit-user-select:none;user-select:none;
+  touch-action:manipulation;
+}
+input,textarea{-webkit-user-select:text;user-select:text;font-family:inherit}
+
+/* ---------- screens & transitions ---------- */
+.screen{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  padding-top:var(--sat);
+  overflow:hidden;
+}
+.screen.active{display:flex}
+@media (prefers-reduced-motion: no-preference){
+  .screen.in-fwd{animation:inFwd .26s cubic-bezier(.2,.8,.25,1)}
+  .screen.in-back{animation:inBack .26s cubic-bezier(.2,.8,.25,1)}
+  .screen.in-fade{animation:inFade .3s ease}
+}
+@keyframes inFwd{from{transform:translateX(9%);opacity:0}to{transform:none;opacity:1}}
+@keyframes inBack{from{transform:translateX(-9%);opacity:0}to{transform:none;opacity:1}}
+@keyframes inFade{from{opacity:0}to{opacity:1}}
+
+.pad{padding-left:24px;padding-right:24px}
+.grow{flex:1}
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;border:0;border-radius:14px;padding:17px 20px;
+  font:inherit;font-weight:700;font-size:16px;cursor:pointer;
+  transition:transform .12s ease,filter .12s ease;
+}
+.btn:active{transform:scale(.97)}
+.btn-lime{background:var(--lime);color:#0d1400}
+.btn-blue{background:var(--blue);color:#fff;box-shadow:0 8px 20px rgba(47,107,255,.35)}
+.btn-dark{background:#101828;color:#fff}
+.link{background:none;border:0;color:inherit;font:inherit;font-weight:600;font-size:14px;opacity:.85;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* ---------- login ---------- */
+#s-login{background:radial-gradient(120% 90% at 85% -10%,#12203f 0%,var(--navy) 55%)}
+#s-login .top{padding:22px 24px 0}
+.plane-badge{width:44px;height:44px;border-radius:13px;background:rgba(205,243,83,.12);display:flex;align-items:center;justify-content:center}
+#s-login h1{font-size:40px;line-height:1.08;font-weight:800;letter-spacing:-.5px;margin:26px 0 14px}
+#s-login h1 em{font-style:normal;color:var(--lime)}
+#s-login .sub{color:var(--text-dim);font-size:15.5px;line-height:1.5;margin-bottom:30px;max-width:30ch}
+.field{
+  display:flex;align-items:center;gap:10px;background:#111a30;border:1px solid #223055;
+  border-radius:14px;padding:15px 16px;margin-bottom:14px;
+}
+.field input{flex:1;background:none;border:0;outline:0;color:#fff;font-size:15.5px}
+.field input::placeholder{color:#5b6580}
+.fineprint{color:#5b6580;font-size:12px;line-height:1.55;text-align:center;margin-top:18px}
+.fineprint b{color:#8b93a7;font-weight:600}
+
+/* ---------- location states ---------- */
+.loc{align-items:stretch;text-align:center}
+.loc .art{margin:0 auto;display:flex;align-items:center;justify-content:center}
+.loc h2{font-size:30px;font-weight:800;letter-spacing:-.4px;line-height:1.15;margin:26px 0 12px}
+.loc p.body{font-size:15.5px;line-height:1.55;opacity:.9;max-width:30ch;margin:0 auto}
+#s-loc-pre{background:linear-gradient(165deg,#2e7bff 0%,#1f5eea 55%,#1c50cf 100%)}
+#s-loc-checking{background:linear-gradient(170deg,#8a5bff 0%,#6d43f0 55%,#5a35d6 100%)}
+#s-loc-verified{background:linear-gradient(170deg,#22c98a 0%,#0fae74 55%,#0a9764 100%)}
+#s-loc-denied{background:linear-gradient(170deg,#ff7a3d 0%,#f4512e 55%,#e33d24 100%)}
+#s-loc-notnear{background:linear-gradient(170deg,#16224a 0%,#101a3a 55%,var(--navy) 100%)}
+
+.progress{width:72%;max-width:280px;height:8px;border-radius:99px;background:rgba(255,255,255,.25);margin:30px auto 0;overflow:hidden}
+.progress i{display:block;height:100%;width:0;border-radius:99px;background:var(--lime);transition:width 1.4s cubic-bezier(.3,.1,.3,1)}
+.badge-verified{
+  display:inline-block;background:#ffe14d;color:#3d3000;font-size:11px;font-weight:800;
+  letter-spacing:.12em;padding:6px 14px;border-radius:99px;margin-bottom:14px;
+}
+.airport-list{
+  background:#fff;color:#101828;border-radius:16px;padding:16px 18px;text-align:left;
+  margin:24px auto 0;width:100%;max-width:320px;
+}
+.airport-list h4{font-size:12px;font-weight:700;color:#667085;margin-bottom:10px}
+.airport-list .row{display:flex;gap:14px;padding:6px 0;font-size:14px}
+.airport-list .row b{width:44px;font-weight:800}
+.airport-list .row span{color:#475467}
+.airport-list .more{color:#98a2b3;font-size:12.5px;padding-top:6px}
+
+/* ---------- onboarding ---------- */
+.ob{background:linear-gradient(180deg,#4da3f7 0%,#7cc0fb 45%,#b9e0fd 78%,#e8f5ff 100%);color:#0b2545}
+.ob::after{ /* clouds */
+  content:"";position:absolute;left:0;right:0;bottom:0;height:26%;pointer-events:none;
+  background:
+    radial-gradient(60% 90% at 15% 100%,#ffffff 38%,transparent 62%),
+    radial-gradient(55% 95% at 50% 108%,#ffffff 42%,transparent 66%),
+    radial-gradient(60% 90% at 88% 100%,#ffffff 38%,transparent 62%);
+  opacity:.95;
+}
+.ob .inner{position:relative;z-index:1;display:flex;flex-direction:column;flex:1}
+.ob-progress{display:flex;align-items:center;gap:0;padding:20px 52px 0 28px}
+.ob-progress .dot{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid rgba(255,255,255,.8);flex:none}
+.ob-progress .dot.done{background:#ff6a3d;border-color:#ff6a3d}
+.ob-progress .dot.now{background:#ffd23d;border-color:#ffd23d}
+.ob-progress .dash{flex:1;border-top:2.5px dashed rgba(255,255,255,.75);margin:0 5px}
+.ob-progress .plane{margin-left:8px;flex:none;display:flex}
+.ob-pill{
+  align-self:center;margin-top:30px;background:rgba(255,255,255,.9);color:#1d4ed8;
+  font-size:11px;font-weight:800;letter-spacing:.14em;padding:7px 16px;border-radius:99px;
+}
+.ob h2{font-size:29px;font-weight:800;letter-spacing:-.4px;text-align:center;color:#fff;margin:22px 0 8px;text-shadow:0 1px 8px rgba(13,60,120,.18)}
+.ob .hint{text-align:center;color:#eaf5ff;font-size:14px;margin-bottom:26px;text-shadow:0 1px 6px rgba(13,60,120,.18)}
+.ob .btn-blue{box-shadow:0 10px 24px rgba(29,78,216,.35)}
+.ob .skip{align-self:center;margin:16px 0 0;color:#12417e;opacity:.8}
+.ob-input{
+  width:100%;background:#fff;border:0;border-radius:14px;padding:16px 18px;font-size:16px;
+  color:#101828;outline:0;box-shadow:0 6px 18px rgba(20,70,140,.15);
+}
+.ob-input::placeholder{color:#98a2b3}
+
+/* gender cards */
+.gcards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.gcard{
+  background:#fff;border-radius:18px;padding:20px 12px;text-align:center;cursor:pointer;
+  border:3px solid transparent;box-shadow:0 6px 18px rgba(20,70,140,.13);
+  transition:transform .12s ease,border-color .15s ease;
+}
+.gcard:active{transform:scale(.96)}
+.gcard.sel{border-color:#ff6a3d}
+.gcard .gi{font-size:34px;line-height:1;margin-bottom:8px}
+.gcard .gl{font-size:14.5px;font-weight:700;color:#101828}
+.gcard.wide{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:12px;padding:16px}
+.gcard.wide .gi{margin:0;font-size:28px}
+
+/* dob picker */
+.dobwrap{background:#fff;border-radius:18px;box-shadow:0 8px 22px rgba(20,70,140,.15);padding:10px 6px;position:relative}
+.dobcols{display:grid;grid-template-columns:1fr 1.3fr 1fr;position:relative;z-index:1}
+.dobcol{height:132px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:44px 0}
+.dobcol::-webkit-scrollbar{display:none}
+.dobcol div{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:17px;font-weight:600;color:#98a2b3}
+.dob-hl{position:absolute;left:10px;right:10px;top:50%;height:44px;transform:translateY(-50%);border-radius:12px;background:#eef4ff;z-index:0}
+.dobwrap::before,.dobwrap::after{
+  content:"";position:absolute;left:0;right:0;height:42px;z-index:2;pointer-events:none;border-radius:18px;
+}
+.dobwrap::before{top:0;background:linear-gradient(#fff,transparent)}
+.dobwrap::after{bottom:0;background:linear-gradient(transparent,#fff)}
+.ob-note{text-align:center;font-size:12.5px;color:#12417e;opacity:.85;margin-top:14px}
+
+/* photo */
+.photo-circle{
+  width:180px;height:180px;border-radius:50%;margin:6px auto 0;cursor:pointer;
+  border:3px dashed rgba(255,255,255,.95);background:rgba(255,255,255,.22);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  color:#fff;font-size:13px;font-weight:600;text-align:center;overflow:hidden;
+  transition:transform .12s ease;
+}
+.photo-circle:active{transform:scale(.96)}
+.photo-circle img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.photo-circle .cam{font-size:38px}
+
+/* interests */
+.igrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ichip{
+  background:#fff;border-radius:16px;padding:14px 6px 12px;text-align:center;cursor:pointer;
+  border:3px solid transparent;box-shadow:0 5px 14px rgba(20,70,140,.12);
+  transition:transform .1s ease,background .15s ease,border-color .15s ease;
+}
+.ichip:active{transform:scale(.94)}
+.ichip .ie{font-size:26px;line-height:1;margin-bottom:6px}
+.ichip .il{font-size:12px;font-weight:700;color:#101828}
+.ichip.sel{background:#ffd23d;border-color:#ff6a3d}
+.icount{text-align:center;font-size:13px;font-weight:700;color:#ff6a3d;margin:0 0 14px}
+
+/* ---------- dark app shell (home/chat/profile) ---------- */
+.dark{background:var(--ink)}
+.scrollarea{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+
+/* split-flap board */
+.board{background:#000;border-radius:0 0 22px 22px;padding:calc(10px) 16px 18px;text-align:center}
+.flaprow{display:flex;justify-content:center;gap:3px;margin-top:6px}
+.flap{
+  background:#151515;border-radius:3px;color:var(--amber);
+  font-family:"Menlo","Roboto Mono",monospace;font-weight:700;
+  display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
+}
+.flap::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.85)}
+.flaprow.big .flap{width:26px;height:36px;font-size:20px}
+.flaprow.small .flap{width:12.5px;height:18px;font-size:9.5px;border-radius:2px;color:#e6a33c}
+.flap.blank{background:transparent}
+.flap.blank::after{display:none}
+
+.home-body{padding:18px 18px 120px}
+.count-card{
+  border-radius:20px;padding:24px 22px;
+  background:linear-gradient(120deg,#ff4d6d 0%,#a44bff 52%,#ff9a3d 100%);
+  box-shadow:0 12px 30px rgba(164,75,255,.25);
+}
+.count-card .n{font-size:44px;font-weight:800;letter-spacing:-1px;line-height:1}
+.count-card .l{font-size:14.5px;font-weight:600;opacity:.95;margin-top:6px}
+.chat-row{
+  margin-top:14px;background:var(--card);border-radius:16px;padding:16px 18px;
+  display:flex;align-items:center;gap:14px;cursor:pointer;transition:transform .12s ease;
+}
+.chat-row:active{transform:scale(.98)}
+.chat-row .ci{width:42px;height:42px;border-radius:12px;background:rgba(47,107,255,.18);display:flex;align-items:center;justify-content:center;font-size:20px}
+.chat-row b{font-size:15.5px;display:block}
+.chat-row span{font-size:12.5px;color:var(--text-dim)}
+.chat-row .arr{margin-left:auto;color:var(--blue-soft);font-size:20px}
+.sect{font-size:13px;font-weight:700;color:var(--text-dim);margin:24px 0 12px;letter-spacing:.02em}
+.person{display:flex;align-items:center;gap:13px;background:var(--card);border-radius:16px;padding:13px 15px;margin-bottom:10px}
+.avatar{
+  width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:15px;color:#fff;overflow:hidden;
+}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.person b{font-size:15px;display:block;margin-bottom:2px}
+.person span{font-size:12.5px;color:var(--text-dim)}
+.filters{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
+.filters::-webkit-scrollbar{display:none}
+.fpill{
+  flex:none;background:var(--card);border-radius:14px;padding:10px 14px;font-size:13px;font-weight:600;
+  color:#c8cfdd;cursor:pointer;border:2px solid transparent;display:flex;align-items:center;gap:7px;
+  transition:background .15s,border-color .15s;
+}
+.fpill.on{background:rgba(47,107,255,.2);border-color:var(--blue);color:#fff}
+
+/* bottom nav */
+#bottomnav{
+  position:absolute;left:18px;right:18px;bottom:calc(14px + var(--sab));z-index:40;
+  background:#10151f;border:1px solid #1e2636;border-radius:22px;
+  display:none;justify-content:space-around;padding:10px 8px;
+  box-shadow:0 14px 34px rgba(0,0,0,.55);
+}
+#bottomnav.show{display:flex}
+#bottomnav button{
+  background:none;border:0;color:#6b7488;font:inherit;font-size:11px;font-weight:700;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 18px;border-radius:14px;
+}
+#bottomnav button svg{width:22px;height:22px}
+#bottomnav button.on{color:var(--blue-soft)}
+
+/* ---------- chat ---------- */
+.chat-head{
+  display:flex;align-items:center;gap:12px;padding:12px 16px;background:#0e131d;border-bottom:1px solid #1c2434;
+}
+.chat-head .back{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;padding:6px 10px 6px 0}
+.chat-head b{font-size:16px;display:block}
+.chat-head span{font-size:12px;color:#39d98a}
+.msgs{flex:1;overflow-y:auto;padding:18px 16px 12px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+.msg{display:flex;gap:10px;max-width:86%}
+.msg .avatar{width:32px;height:32px;font-size:11px;margin-top:auto}
+.msg .bub{background:#222b3d;border-radius:16px 16px 16px 4px;padding:10px 14px;font-size:14.5px;line-height:1.45}
+.msg .who{font-size:11.5px;color:var(--text-dim);margin-bottom:4px;font-weight:700}
+.msg .when{font-size:10.5px;color:#5b6580;margin-top:4px}
+.msg.me{align-self:flex-end;flex-direction:row-reverse}
+.msg.me .bub{background:var(--blue);border-radius:16px 16px 4px 16px}
+.msg.me .when{text-align:right}
+.chat-input{
+  display:flex;align-items:center;gap:10px;padding:10px 14px calc(12px + var(--sab));
+  background:#0e131d;border-top:1px solid #1c2434;
+}
+.chat-input input{
+  flex:1;background:#1a2233;border:0;border-radius:99px;padding:13px 18px;color:#fff;font-size:14.5px;outline:0;
+}
+.chat-input input::placeholder{color:#5b6580}
+.sendbtn{
+  width:44px;height:44px;border-radius:50%;border:0;background:var(--blue);color:#fff;
+  font-size:18px;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;
+  transition:transform .12s ease;
+}
+.sendbtn:active{transform:scale(.9)}
+
+/* ---------- profile ---------- */
+.prof-body{padding:26px 20px 120px;text-align:center}
+.prof-avatar{
+  width:104px;height:104px;border-radius:50%;margin:8px auto 14px;overflow:hidden;
+  border:3px solid var(--blue);display:flex;align-items:center;justify-content:center;
+  font-size:32px;font-weight:800;background:linear-gradient(135deg,#7c5cff,#ff5f8f);
+}
+.prof-avatar img{width:100%;height:100%;object-fit:cover}
+.prof-body h2{font-size:23px;font-weight:800}
+.prof-body .loc-sub{color:var(--text-dim);font-size:13.5px;margin-top:4px}
+.sess{
+  margin:22px auto 0;background:var(--card);border-radius:16px;padding:16px 18px;text-align:left;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.sess b{font-size:17px;display:block}
+.sess span{font-size:12px;color:var(--text-dim)}
+.badge-active{background:rgba(57,217,138,.15);color:#39d98a;font-size:11px;font-weight:800;letter-spacing:.08em;padding:6px 12px;border-radius:99px}
+.ipills{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start}
+.ipill{background:var(--card);border-radius:13px;padding:10px 14px;font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:center}
+.acct{margin-top:8px;background:var(--card);border-radius:16px;overflow:hidden;text-align:left}
+.acct .arow{
+  display:flex;align-items:center;justify-content:space-between;padding:16px 18px;cursor:pointer;
+  font-size:15px;font-weight:600;
+}
+.acct .arow + .arow{border-top:1px solid #1e2636}
+.acct .arow .chev{color:#5b6580}
+.acct .arow.danger{color:#ff6b6b}
+.left{text-align:left}
+
+/* ---------- demo controls ---------- */
+#demogear{
+  position:absolute;right:10px;top:calc(8px + var(--sat));z-index:60;
+  width:30px;height:30px;border-radius:50%;border:0;background:rgba(128,128,128,.14);
+  color:rgba(255,255,255,.4);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+#demosheet{
+  position:absolute;inset:0;z-index:70;display:none;align-items:flex-end;
+  background:rgba(0,0,0,.55);
+}
+#demosheet.show{display:flex}
+#demosheet .sheet{
+  width:100%;background:#141a26;border-radius:22px 22px 0 0;padding:20px 20px calc(24px + var(--sab));
+}
+#demosheet h3{font-size:14px;color:var(--text-dim);margin-bottom:14px;font-weight:700}
+#demosheet .btn{margin-bottom:10px;font-size:14.5px;padding:14px}
+</style>
+</head>
+<body>
+
+<!-- 1 · LOGIN -->
+<section class="screen active dark" id="s-login">
+  <div class="top">
+    <div class="plane-badge">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="#cdf353"><path d="M21.5 15.5v-2l-8.5-5V3.2c0-.9-.7-1.7-1.5-1.7S10 2.3 10 3.2v5.3l-8.5 5v2l8.5-2.7v5.4l-2.3 1.7v1.6l3.8-1.1 3.8 1.1v-1.6L13 18.2v-5.4l8.5 2.7z"/></svg>
+    </div>
+  </div>
+  <div class="pad grow" style="display:flex;flex-direction:column;justify-content:center">
+    <h1>Meet the people at your <em>gate.</em></h1>
+    <p class="sub">Sign in to see who's checked in at your airport right now.</p>
+    <div class="field">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5b6580" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>
+      <input type="email" placeholder="you@email.com" inputmode="email" autocomplete="off">
+    </div>
+    <button class="btn btn-lime" onclick="go('s-loc-pre')">Continue with email</button>
+    <p class="fineprint">By continuing you agree to the<br><b>Community Guidelines</b> and <b>Terms of Use</b>.</p>
+  </div>
+  <div style="height:40px"></div>
+</section>
+
+<!-- 2a · LOCATION PRE-PROMPT -->
+<section class="screen loc" id="s-loc-pre">
+  <div class="grow pad" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="art">
+      <svg width="150" height="140" viewBox="0 0 150 140" fill="none">
+        <ellipse cx="75" cy="112" rx="46" ry="14" fill="rgba(255,255,255,.25)"/>
+        <ellipse cx="75" cy="106" rx="40" ry="12" fill="#ffffff"/>
+        <path d="M75 18c-17 0-30 13-30 30 0 22 30 52 30 52s30-30 30-52c0-17-13-30-30-30z" fill="#4ade80" stroke="#fff" stroke-width="4"/>
+        <circle cx="75" cy="48" r="12" fill="#fff"/>
+        <ellipse cx="26" cy="40" rx="16" ry="7" fill="rgba(255,255,255,.5)"/>
+        <ellipse cx="126" cy="66" rx="14" ry="6" fill="rgba(255,255,255,.4)"/>
+      </svg>
+    </div>
+    <h2>We need your<br>location</h2>
+    <p class="body">This helps us confirm you're at a supported airport so you can connect with travelers near you.</p>
+    <div style="margin-top:34px">
+      <button class="btn btn-lime" onclick="go('s-loc-checking')">Continue</button>
+      <button class="link" style="margin-top:18px" onclick="void 0">Learn more</button>
+    </div>
+  </div>
+  <div style="height:36px"></div>
+</section>
+
+<!-- 2b · CHECKING -->
+<section class="screen loc" id="s-loc-checking">
+  <div class="grow pad" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="art">
+      <svg width="180" height="120" viewBox="0 0 180 120" fill="none">
+        <path d="M14 96C40 40 120 30 166 26" stroke="rgba(255,255,255,.8)" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
+        <g transform="translate(126 8) rotate(24)">
+          <path d="M34 14 22 20 6 14l-4 3 12 7-6 8H4l-3 3 10 3 3 10 3-3v-4l8-6 7 12 3-4-6-16 20-12z" fill="#fff"/>
+        </g>
+        <circle cx="14" cy="96" r="6" fill="rgba(255,255,255,.9)"/>
+        <ellipse cx="40" cy="20" rx="16" ry="6" fill="rgba(255,255,255,.35)"/>
+        <ellipse cx="150" cy="92" rx="18" ry="7" fill="rgba(255,255,255,.3)"/>
+      </svg>
+    </div>
+    <h2>Checking your<br>location...</h2>
+    <p class="body">Verifying you're inside a supported airport.</p>
+    <div class="progress"><i id="progbar"></i></div>
+  </div>
+  <div style="height:36px"></div>
+</section>
+
+<!-- 2c · VERIFIED -->
+<section class="screen loc" id="s-loc-verified">
+  <div class="grow pad" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="art">
+      <svg width="150" height="130" viewBox="0 0 150 130" fill="none">
+        <rect x="60" y="52" width="14" height="52" rx="4" fill="#e6fff4"/>
+        <rect x="46" y="42" width="42" height="16" rx="8" fill="#ffffff"/>
+        <rect x="64" y="30" width="6" height="14" rx="3" fill="#e6fff4"/>
+        <ellipse cx="70" cy="110" rx="44" ry="10" fill="rgba(255,255,255,.25)"/>
+        <circle cx="108" cy="34" r="26" fill="#0e8a5c" stroke="#fff" stroke-width="4"/>
+        <path d="m96 34 8 8 16-16" stroke="#cdf353" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+    </div>
+    <div><span class="badge-verified">VERIFIED</span></div>
+    <h2>You're at<br>DOH</h2>
+    <p class="body" style="font-weight:700;font-size:17px;margin-bottom:6px">Hamad International</p>
+    <p class="body">Access for the next 12 hours. You can re-verify anytime.</p>
+    <div style="margin-top:32px">
+      <button class="btn btn-dark" onclick="go('s-ob-name')">Enter Hamad International</button>
+      <p class="body" style="font-size:12.5px;margin-top:16px;opacity:.85">Session access lasts 12 hours. You'll be asked to re-verify after that or if you leave the area.</p>
+    </div>
+  </div>
+  <div style="height:36px"></div>
+</section>
+
+<!-- 2d · DENIED (demo only) -->
+<section class="screen loc" id="s-loc-denied">
+  <div class="grow pad" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="art">
+      <svg width="150" height="140" viewBox="0 0 150 140" fill="none">
+        <ellipse cx="75" cy="112" rx="42" ry="12" fill="rgba(0,0,0,.15)"/>
+        <path d="M75 18c-17 0-30 13-30 30 0 22 30 52 30 52s30-30 30-52c0-17-13-30-30-30z" fill="#fff"/>
+        <circle cx="75" cy="48" r="13" fill="#f4512e"/>
+        <circle cx="112" cy="26" r="17" fill="#101828" stroke="#fff" stroke-width="3"/>
+        <path d="m106 20 12 12M118 20l-12 12" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <h2>Location access<br>denied</h2>
+    <p class="body">We can't confirm you're at a supported airport.</p>
+    <div style="margin-top:34px">
+      <button class="btn btn-dark" onclick="go('s-loc-checking')">Try again</button>
+      <button class="link" style="margin-top:18px" onclick="void 0">How to enable location</button>
+    </div>
+  </div>
+  <div style="height:36px"></div>
+</section>
+
+<!-- 2e · NOT NEAR AIRPORT (demo only) -->
+<section class="screen loc" id="s-loc-notnear">
+  <div class="grow pad" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="art">
+      <svg width="140" height="110" viewBox="0 0 140 110" fill="none">
+        <circle cx="70" cy="58" r="40" fill="#2f6bff"/>
+        <path d="M40 44c10-6 24-4 32 2 9 7 22 8 28 4M36 68c12 6 30 8 44 0" stroke="#9cc3ff" stroke-width="4" stroke-linecap="round" fill="none"/>
+        <ellipse cx="70" cy="58" rx="40" ry="40" stroke="#cdeaff" stroke-width="3" fill="none"/>
+        <g transform="translate(96 6) rotate(18)">
+          <path d="M28 12 18 17 5 12l-3 2 10 6-5 7H1l-2 2 8 3 3 8 2-2v-4l7-5 6 10 2-3-5-13 17-10z" fill="#cdf353"/>
+        </g>
+      </svg>
+    </div>
+    <h2>You're not near<br>a supported airport</h2>
+    <p class="body">Layover works only from inside our supported airports.</p>
+    <div class="airport-list">
+      <h4>Supported airports</h4>
+      <div class="row"><b>DOH</b><span>Hamad International</span></div>
+      <div class="row"><b>DXB</b><span>Dubai International</span></div>
+      <div class="row"><b>AUH</b><span>Abu Dhabi International</span></div>
+      <div class="row"><b>JED</b><span>King Abdulaziz International</span></div>
+      <div class="more">+ 6 more</div>
+    </div>
+    <div style="margin-top:26px">
+      <button class="btn btn-lime" onclick="go('s-loc-checking')">Try again</button>
+    </div>
+  </div>
+  <div style="height:36px"></div>
+</section>
+
+<!-- 3a · NAME -->
+<section class="screen ob" id="s-ob-name">
+  <div class="inner">
+    <div class="ob-progress" data-step="1"></div>
+    <div class="ob-pill">GETTING YOU READY</div>
+    <h2>What's your name?</h2>
+    <p class="hint">This is how other travelers will see you.</p>
+    <div class="pad">
+      <input class="ob-input" id="in-name" placeholder="Enter your name" autocomplete="off">
+      <button class="btn btn-blue" style="margin-top:18px" onclick="go('s-ob-gender')">Continue</button>
+    </div>
+    <div class="grow"></div>
+    <button class="link skip" onclick="finishOnboarding()">Skip for now</button>
+    <div style="height:calc(26px + var(--sab))"></div>
+  </div>
+</section>
+
+<!-- 3b · GENDER -->
+<section class="screen ob" id="s-ob-gender">
+  <div class="inner">
+    <div class="ob-progress" data-step="2"></div>
+    <div class="ob-pill">GETTING YOU READY</div>
+    <h2>What's your gender?</h2>
+    <p class="hint">You can change this later.</p>
+    <div class="pad">
+      <div class="gcards">
+        <div class="gcard" onclick="pickGender(this)"><div class="gi">👩</div><div class="gl">Woman</div></div>
+        <div class="gcard" onclick="pickGender(this)"><div class="gi">👨</div><div class="gl">Man</div></div>
+        <div class="gcard wide" onclick="pickGender(this)"><div class="gi">🧑‍🤝‍🧑</div><div class="gl">Non-binary</div></div>
+      </div>
+      <button class="btn btn-blue" style="margin-top:18px" onclick="go('s-ob-dob')">Continue</button>
+    </div>
+    <div class="grow"></div>
+    <button class="link skip" onclick="finishOnboarding()">Skip for now</button>
+    <div style="height:calc(26px + var(--sab))"></div>
+  </div>
+</section>
+
+<!-- 3c · DOB -->
+<section class="screen ob" id="s-ob-dob">
+  <div class="inner">
+    <div class="ob-progress" data-step="3"></div>
+    <div class="ob-pill">GETTING YOU READY</div>
+    <h2>When were you born?</h2>
+    <p class="hint">You must be 18 or older to use Layover.</p>
+    <div class="pad">
+      <div class="dobwrap">
+        <div class="dob-hl"></div>
+        <div class="dobcols">
+          <div class="dobcol" id="dob-day"></div>
+          <div class="dobcol" id="dob-month"></div>
+          <div class="dobcol" id="dob-year"></div>
+        </div>
+      </div>
+      <button class="btn btn-blue" style="margin-top:20px" onclick="go('s-ob-photo')">Continue</button>
+    </div>
+    <div class="grow"></div>
+    <button class="link skip" onclick="finishOnboarding()">Skip for now</button>
+    <div style="height:calc(26px + var(--sab))"></div>
+  </div>
+</section>
+
+<!-- 3d · PHOTO -->
+<section class="screen ob" id="s-ob-photo">
+  <div class="inner">
+    <div class="ob-progress" data-step="4"></div>
+    <div class="ob-pill">GETTING YOU READY</div>
+    <h2>Add a photo</h2>
+    <p class="hint">Help others recognize you at the airport.</p>
+    <div class="pad">
+      <div class="photo-circle" id="photodrop" onclick="addPhoto()">
+        <span class="cam">📷</span>
+        <span>Tap to take or<br>upload a photo</span>
+      </div>
+      <button class="btn btn-blue" style="margin-top:26px" onclick="go('s-ob-interests')">Continue</button>
+    </div>
+    <div class="grow"></div>
+    <button class="link skip" onclick="finishOnboarding()">Skip for now</button>
+    <div style="height:calc(26px + var(--sab))"></div>
+  </div>
+</section>
+
+<!-- 3e · INTERESTS -->
+<section class="screen ob" id="s-ob-interests">
+  <div class="inner">
+    <div class="ob-progress" data-step="5"></div>
+    <div class="ob-pill">GETTING YOU READY</div>
+    <h2>What are you into?</h2>
+    <p class="hint" style="margin-bottom:8px">Pick up to 5 interests</p>
+    <p class="icount"><span id="icount">0</span>/5 selected</p>
+    <div class="pad" style="overflow-y:auto">
+      <div class="igrid" id="igrid"></div>
+      <button class="btn btn-blue" style="margin:18px 0 4px" onclick="finishOnboarding()">Continue</button>
+    </div>
+    <div class="grow"></div>
+    <button class="link skip" onclick="finishOnboarding()">Skip for now</button>
+    <div style="height:calc(20px + var(--sab))"></div>
+  </div>
+</section>
+
+<!-- 4 · AIRPORT HOME -->
+<section class="screen dark" id="s-home">
+  <div class="board">
+    <div class="flaprow big" id="flap-big"></div>
+    <div class="flaprow small" id="flap-small"></div>
+  </div>
+  <div class="scrollarea home-body">
+    <div class="count-card">
+      <div class="n">1,842</div>
+      <div class="l">travelers checked in right now</div>
+    </div>
+    <div class="chat-row" onclick="go('s-chat')">
+      <div class="ci">💬</div>
+      <div><b>Enter group chat</b><span>Join the airport conversation</span></div>
+      <div class="arr">›</div>
+    </div>
+    <div class="sect">Most in common with you</div>
+    <div class="person"><div class="avatar" style="background:linear-gradient(135deg,#ff7847,#ff4d6d)">OR</div><div><b>Omar R.</b><span>Coffee, Photography, F1</span></div></div>
+    <div class="person"><div class="avatar" style="background:linear-gradient(135deg,#47b5ff,#7c5cff)">LK</div><div><b>Lena K.</b><span>Photography, Music</span></div></div>
+    <div class="person"><div class="avatar" style="background:linear-gradient(135deg,#3ddc84,#0fae74)">SM</div><div><b>Sofia M.</b><span>Coffee, Foodie, Books</span></div></div>
+    <div class="sect">Filter by interest</div>
+    <div class="filters" id="filters"></div>
+  </div>
+</section>
+
+<!-- 5 · GROUP CHAT -->
+<section class="screen dark" id="s-chat">
+  <div class="chat-head">
+    <button class="back" onclick="go('s-home','back')">‹</button>
+    <div><b>DOH Airport Chat</b><span>● 1,842 online</span></div>
+  </div>
+  <div class="msgs" id="msgs"></div>
+  <div class="chat-input">
+    <input id="chatinput" placeholder="Message everyone at DOH..." autocomplete="off">
+    <button class="sendbtn" onclick="sendMsg()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 4 4 20l8-4 8 4z" transform="rotate(0 12 12)"/></svg>
+    </button>
+  </div>
+</section>
+
+<!-- 6 · PROFILE -->
+<section class="screen dark" id="s-profile">
+  <div class="scrollarea prof-body">
+    <div class="prof-avatar" id="prof-avatar">AK</div>
+    <h2>Adam Khalil</h2>
+    <p class="loc-sub">Hamad International (DOH)</p>
+    <div class="sess">
+      <div><span>Session</span><b>9h 42m remaining</b></div>
+      <span class="badge-active">ACTIVE</span>
+    </div>
+    <div class="sect left">Your interests</div>
+    <div class="ipills" id="prof-interests"></div>
+    <div class="sect left">Account</div>
+    <div class="acct">
+      <div class="arow">Edit profile <span class="chev">›</span></div>
+      <div class="arow danger" onclick="signOut()">Sign out <span class="chev">›</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- bottom nav -->
+<nav id="bottomnav">
+  <button data-nav="s-home" onclick="navTo('s-home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.7-3.6 3.3-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/><circle cx="17.5" cy="9.5" r="2.6"/><path d="M15.8 14.8c2.9.2 5 1.9 5.7 5.2"/></svg>
+    People
+  </button>
+  <button data-nav="s-chat" onclick="navTo('s-chat')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>
+    Chat
+  </button>
+  <button data-nav="s-profile" onclick="navTo('s-profile')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>
+    Profile
+  </button>
+</nav>
+
+<!-- demo controls -->
+<button id="demogear" aria-label="demo controls" onclick="document.getElementById('demosheet').classList.add('show')">⚙</button>
+<div id="demosheet" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <h3>Demo controls</h3>
+    <button class="btn btn-dark" onclick="demoJump('s-loc-denied')">Show: Location denied</button>
+    <button class="btn btn-dark" onclick="demoJump('s-loc-notnear')">Show: Not near airport</button>
+    <button class="btn btn-dark" onclick="demoJump('s-login');state.interests=[]">Reset demo</button>
+    <button class="btn btn-lime" onclick="document.getElementById('demosheet').classList.remove('show')">Close</button>
+  </div>
+</div>
+
+<script>
+/* ---------------- state & navigation ---------------- */
+const state = { interests: [], current: 's-login' };
+const NAV_SCREENS = ['s-home','s-profile'];
+
+function go(id, dir){
+  const from = document.getElementById(state.current);
+  const to = document.getElementById(id);
+  if (!to || from === to) return;
+  from.classList.remove('active','in-fwd','in-back','in-fade');
+  to.classList.remove('in-fwd','in-back','in-fade');
+  to.classList.add('active', dir === 'back' ? 'in-back' : dir === 'fade' ? 'in-fade' : 'in-fwd');
+  state.current = id;
+  document.getElementById('bottomnav').classList.toggle('show', NAV_SCREENS.includes(id));
+  document.querySelectorAll('#bottomnav button').forEach(b =>
+    b.classList.toggle('on', b.dataset.nav === id ||
+      (id === 's-chat' && b.dataset.nav === 's-chat')));
+  onEnter(id);
+}
+function navTo(id){ go(id, 'fade'); }
+
+function onEnter(id){
+  if (id === 's-loc-checking') runChecking();
+  if (id === 's-ob-dob') initDob();
+  if (id === 's-home') runFlaps();
+  if (id === 's-profile') renderProfileInterests();
+  if (id === 's-chat') {
+    const m = document.getElementById('msgs');
+    requestAnimationFrame(() => m.scrollTop = m.scrollHeight);
+    document.querySelector('#bottomnav [data-nav="s-chat"]');
+  }
+}
+
+/* ---------------- location checking ---------------- */
+let checkTimer = null;
+function runChecking(){
+  const bar = document.getElementById('progbar');
+  bar.style.transition = 'none'; bar.style.width = '0';
+  void bar.offsetWidth;
+  bar.style.transition = 'width 1.4s cubic-bezier(.3,.1,.3,1)';
+  bar.style.width = '100%';
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(() => {
+    if (state.current === 's-loc-checking') go('s-loc-verified', 'fade');
+  }, 1600);
+}
+
+/* ---------------- onboarding progress ---------------- */
+document.querySelectorAll('.ob-progress').forEach(el => {
+  const step = +el.dataset.step;
+  let html = '';
+  for (let i = 1; i <= 5; i++){
+    html += `<span class="dot ${i < step ? 'done' : i === step ? 'now' : ''}"></span>`;
+    if (i < 5) html += '<span class="dash"></span>';
+  }
+  html += `<span class="plane"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M21.5 15.5v-2l-8.5-5V3.2c0-.9-.7-1.7-1.5-1.7S10 2.3 10 3.2v5.3l-8.5 5v2l8.5-2.7v5.4l-2.3 1.7v1.6l3.8-1.1 3.8 1.1v-1.6L13 18.2v-5.4l8.5 2.7z" transform="rotate(90 12 12)"/></svg></span>`;
+  el.innerHTML = html;
+});
+
+function pickGender(el){
+  el.parentElement.querySelectorAll('.gcard').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+/* ---------------- dob picker ---------------- */
+let dobInit = false;
+function initDob(){
+  if (dobInit) return; dobInit = true;
+  const fill = (id, items) => {
+    const el = document.getElementById(id);
+    el.innerHTML = items.map(x => `<div>${x}</div>`).join('');
+    return el;
+  };
+  const days = fill('dob-day', Array.from({length: 28}, (_, i) => i + 1));
+  const months = fill('dob-month', ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']);
+  const years = fill('dob-year', Array.from({length: 14}, (_, i) => 1990 + i));
+  requestAnimationFrame(() => {
+    days.scrollTop = 44 * 15;   /* 16 */
+    months.scrollTop = 44 * 4;  /* May */
+    years.scrollTop = 44 * 5;   /* 1995 */
+  });
+}
+
+/* ---------------- photo ---------------- */
+function addPhoto(){
+  document.getElementById('photodrop').innerHTML =
+    '<img src="https://i.pravatar.cc/360?img=13" alt="Your photo" onerror="this.parentElement.innerHTML=\'<span style=&quot;font-size:56px&quot;>🧔</span>\'">';
+}
+
+/* ---------------- interests ---------------- */
+const INTERESTS = [
+  ['☕','Coffee'],['⚽','Football'],['📷','Photography'],
+  ['🎵','Music'],['💼','Business'],['🧳','Solo travel'],
+  ['🍜','Foodie'],['🎮','Gaming'],['📚','Books'],
+  ['💪','Fitness'],['🎨','Art'],['🏎️','F1'],
+];
+const igrid = document.getElementById('igrid');
+igrid.innerHTML = INTERESTS.map(([e, l]) =>
+  `<div class="ichip" data-l="${l}"><div class="ie">${e}</div><div class="il">${l}</div></div>`).join('');
+igrid.addEventListener('click', ev => {
+  const chip = ev.target.closest('.ichip');
+  if (!chip) return;
+  const l = chip.dataset.l;
+  if (chip.classList.contains('sel')) {
+    chip.classList.remove('sel');
+    state.interests = state.interests.filter(x => x !== l);
+  } else if (state.interests.length < 5) {
+    chip.classList.add('sel');
+    state.interests.push(l);
+  }
+  document.getElementById('icount').textContent = state.interests.length;
+});
+
+function finishOnboarding(){ go('s-home'); }
+
+/* ---------------- split-flap board ---------------- */
+const FLAP_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·';
+function buildFlaps(el, text){
+  el.innerHTML = [...text].map(ch =>
+    ch === ' ' ? '<span class="flap blank"></span>' : `<span class="flap" data-ch="${ch}">&nbsp;</span>`).join('');
+}
+buildFlaps(document.getElementById('flap-big'), 'DOH · DOHA');
+buildFlaps(document.getElementById('flap-small'), 'HAMAD INTERNATIONAL AIRPORT');
+
+let flapsDone = false;
+function runFlaps(){
+  if (flapsDone) return; flapsDone = true;
+  document.querySelectorAll('.flap[data-ch]').forEach((cell, i) => {
+    const target = cell.dataset.ch;
+    let ticks = 4 + Math.floor(Math.random() * 5);
+    const spin = setInterval(() => {
+      cell.textContent = FLAP_CHARS[Math.floor(Math.random() * FLAP_CHARS.length)];
+      if (--ticks <= 0) { clearInterval(spin); cell.textContent = target; }
+    }, 55 + i * 2);
+  });
+}
+
+/* ---------------- home filters ---------------- */
+const FILTERS = [['✳️','All'],['☕','Coffee'],['⚽','Football'],['📷','Photography'],['🎵','Music'],['🎮','Gaming'],['🍜','Foodie']];
+const filtersEl = document.getElementById('filters');
+filtersEl.innerHTML = FILTERS.map(([e, l], i) =>
+  `<div class="fpill ${i === 0 ? 'on' : ''}"><span>${e}</span>${l}</div>`).join('');
+filtersEl.addEventListener('click', ev => {
+  const p = ev.target.closest('.fpill');
+  if (!p) return;
+  filtersEl.querySelectorAll('.fpill').forEach(x => x.classList.remove('on'));
+  p.classList.add('on');
+});
+
+/* ---------------- chat ---------------- */
+const MESSAGES = [
+  { who: 'Omar R.',  ini: 'OR', grad: 'linear-gradient(135deg,#ff7847,#ff4d6d)', text: 'anyone else stuck at gate C17? this delay is brutal 😩', when: '9:20 AM' },
+  { who: 'me', text: "same, C15 here. the orchard is really nice if you have time to kill", when: '9:21 AM' },
+  { who: 'Lena K.', ini: 'LK', grad: 'linear-gradient(135deg,#47b5ff,#7c5cff)', text: 'just walked past the lamp bear, worth the detour 🐻', when: '9:23 AM' },
+  { who: 'Sofia M.', ini: 'SM', grad: 'linear-gradient(135deg,#3ddc84,#0fae74)', text: 'is the squash court actually open rn or is that a myth lol', when: '9:24 AM' },
+];
+const msgsEl = document.getElementById('msgs');
+function renderMsg(m){
+  if (m.who === 'me') {
+    return `<div class="msg me"><div><div class="bub">${m.text}</div><div class="when">${m.when}</div></div></div>`;
+  }
+  return `<div class="msg">
+    <div class="avatar" style="background:${m.grad}">${m.ini}</div>
+    <div><div class="who">${m.who}</div><div class="bub">${m.text}</div><div class="when">${m.when}</div></div>
+  </div>`;
+}
+msgsEl.innerHTML = MESSAGES.map(renderMsg).join('');
+
+function sendMsg(){
+  const input = document.getElementById('chatinput');
+  const text = (input.value.trim() || 'omw to the orchard, see you all there ✈️')
+    .replace(/</g, '&lt;');
+  msgsEl.insertAdjacentHTML('beforeend',
+    renderMsg({ who: 'me', text, when: '9:26 AM' }));
+  input.value = '';
+  input.blur();
+  msgsEl.scrollTop = msgsEl.scrollHeight;
+}
+document.getElementById('chatinput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendMsg();
+});
+
+/* ---------------- profile ---------------- */
+const PROFILE_EMOJI = Object.fromEntries(INTERESTS.map(([e, l]) => [l, e]));
+function renderProfileInterests(){
+  const picks = state.interests.length ? state.interests : ['Coffee','Photography','F1','Music','Gaming'];
+  document.getElementById('prof-interests').innerHTML = picks.map(l =>
+    `<div class="ipill"><span>${PROFILE_EMOJI[l] || '✨'}</span>${l}</div>`).join('');
+  const av = document.getElementById('prof-avatar');
+  if (!av.dataset.loaded) {
+    av.dataset.loaded = '1';
+    const img = new Image();
+    img.src = 'https://i.pravatar.cc/300?img=13';
+    img.alt = 'Adam Khalil';
+    img.onload = () => { av.innerHTML = ''; av.appendChild(img); };
+  }
+}
+
+/* ---------------- misc ---------------- */
+function signOut(){
+  state.interests = [];
+  document.querySelectorAll('.ichip.sel,.gcard.sel').forEach(x => x.classList.remove('sel'));
+  document.getElementById('icount').textContent = '0';
+  go('s-login', 'fade');
+}
+function demoJump(id){
+  document.getElementById('demosheet').classList.remove('show');
+  go(id, 'fade');
+}
+
+/* block pinch zoom & double-tap zoom feel */
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+/* PWA service worker */
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
